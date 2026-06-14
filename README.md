@@ -38,10 +38,17 @@ To make `gs` available globally during development you can `bun link`, or add
 | `gs init` | | Initialize gs metadata; detects `main`/`master` as trunk |
 | `gs create <name>` | `c` | Create a branch stacked on the current branch and track it |
 | `gs log` | `l` | Show the stack as a tree (trunk at the bottom) |
+| `gs status [args]` | `st` | Pass through to `git status` (extra args forwarded) |
 | `gs restack [branch]` | `r` | Rebase each branch in the chain onto its parent |
 | `gs sync [--dry-run] [--no-restack] [--no-remote-meta]` | | Fetch & prune, delete merged/remote-deleted branches, restack survivors, sync shared metadata |
 | `gs meta <pull\|push\|status>` | | Share the stack graph with collaborators via a git ref |
-| `gs submit [branch] [--draft]` | `s` | Push the stack and open/update one PR per branch, with stacked bases |
+| `gs submit [branch] [--draft] [--push-trunk]` | `s` | Push the stack and open/update one PR per branch, with stacked bases |
+
+Any command `gs` doesn't recognize is **passed straight through to git** with
+stdio inherited (native colors/paging), so `gs status`, `gs diff`, `gs fetch`,
+etc. just work and exit with git's own exit code. `gs status` (alias `gs st`) is
+also defined explicitly so it shows up in `--help`. A typo therefore runs git,
+which reports its own "not a git command" error.
 
 ### Example
 
@@ -62,7 +69,11 @@ gs restack               # re-rebases the whole chain
 
 ```
 src/
-  cli.ts            # parseArgs entrypoint + subcommand routing
+  cli.ts            # parseArgs entrypoint + dispatcher (help, passthrough)
+  commands/
+    index.ts        # command registry + alias resolution
+    types.ts        # CommandDef interface + shared `fail` helper
+    init.ts create.ts log.ts status.ts restack.ts sync.ts meta.ts submit.ts
   util/
     color.ts        # tiny zero-dep ANSI colour helper
   git/
@@ -112,6 +123,22 @@ restack) and creates or updates one PR whose **base is its parent branch** (the
 trunk for the lowest branch). That base wiring is what makes each PR show only
 its own diff. Re-running `submit` after a restack updates existing PRs and
 re-points their bases if the parent changed.
+
+Before opening any PR, `submit` makes sure the base branch actually exists on
+the remote, so you never see GitHub's opaque `422 base: invalid`:
+
+- if your trunk exists locally but hasn't been pushed, `submit` stops and asks
+  you to push it (or pass `--push-trunk` to let it push for you) — it won't
+  write to the remote without your say-so;
+- if your stored trunk doesn't exist anywhere, `submit` adopts the remote's real
+  default branch (read from its `HEAD`) and repoints branches accordingly;
+- if a base still can't be resolved, you get a clear, actionable error instead
+  of the raw API failure.
+
+A branch with no commits beyond its base is **skipped** (GitHub would otherwise
+reject it with "No commits between …"). If a skipped branch sits in the middle
+of a stack, branches above it **collapse through** to its base, so a higher
+branch that does have work still gets a PR targeting the right base.
 
 ## Scripts
 
