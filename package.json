@@ -1,0 +1,31 @@
+{
+  "name": "gs-cli",
+  "version": "0.1.0",
+  "description": "gs — a stacked-git workflow CLI (open-source Graphite alternative)",
+  "type": "module",
+  "module": "src/cli.ts",
+  "bin": {
+    "gs": "./src/cli.ts"
+  },
+  "dependencies": {
+    "@octokit/rest": "^22.0.0"
+  },
+  "scripts": {
+    "dev": "bun run src/cli.ts",
+    "start": "bun run src/cli.ts",
+    "build": "bun build src/cli.ts --compile --outfile dist/gs",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "lint": "eslint . --ext .ts",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@typescript-eslint/eslint-plugin": "^8.18.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "eslint": "^9.17.0",
+    "prettier": "^3.4.0",
+    "typescript": "^5.7.2"
+  },
+  "license": "MIT"
+}
